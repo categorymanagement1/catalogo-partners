@@ -262,11 +262,6 @@ function render() {
     <button class="btn" data-a="loadFile">Retomar</button>
     <input type="file" id="loadIn" accept=".json" hidden>
     <button class="btn pri" data-a="finish">Finalizar y descargar</button></div>
-  <div class="banner"><div><b>Arma tu menú</b><span class="hint">Se guarda solo cada vez que confirmas un producto.</span></div><div class="st">
-    <span class="step ${nP ? 'done' : ''}"><i>1</i>Añade tus productos (${nP})</span>
-    <span class="step ${nG ? 'done' : ''}"><i>2</i>Crea tus grupos de opciones (${nG})</span>
-    <span class="step ${nP && S.products.every(p => p.img) ? 'done' : ''}"><i>3</i>Sube las fotos</span>
-    <span class="step"><i>4</i>Finaliza y descarga</span></div></div>
   <div class="tabs"><button class="${ui.tab === 'prod' ? 'on' : ''}" data-a="tab" data-v="prod">Productos</button><button class="${ui.tab === 'opt' ? 'on' : ''}" data-a="tab" data-v="opt">Opciones</button></div>
   ${ui.tab === 'prod' ? viewProducts(secs, cur) : viewOptions()}</div>`;
 }
@@ -285,7 +280,7 @@ function viewProducts(secs, cur) {
     const same = prodsOf(p.sec), pos = same.findIndex(x => x.id === p.id);
     return `<div class="row" tabindex="0" data-a="editP" data-v="${p.id}">
       ${p.img ? `<img class="th" src="${p.img}" alt="">` : '<div class="th">Sin foto</div>'}
-      <div class="tx"><b>${esc(p.name)}</b><p>${esc(p.desc)}</p><small>${gs.length ? esc(gs.map(g => g.name).join(' · ')) : 'Sin opciones'}</small></div>
+      <div class="tx"><b>${esc(p.name)}</b>${p.desc ? `<p>${esc(p.desc)}</p>` : ''}<small>${gs.length ? esc(gs.map(g => g.name).join(' · ')) : 'Sin opciones'}</small></div>
       ${ui.reorder && !q ? `<div class="mv"><button data-a="pUp" data-v="${p.id}" ${pos === 0 ? 'disabled' : ''} aria-label="Subir">▲</button><button data-a="pDn" data-v="${p.id}" ${pos === same.length - 1 ? 'disabled' : ''} aria-label="Bajar">▼</button></div>` : ''}
       <div class="pr">${eur(p.price)}</div></div>`;
   }).join('');
@@ -449,7 +444,7 @@ function productPanel(pid) {
       <div class="photo"><div class="pv">${d.img ? `<img src="${d.img}" style="width:100%;height:100%;object-fit:cover;border-radius:10px" alt="">` : 'Sin foto'}</div><div><button type="button" class="btn sm" data-a="pickimg">⬆ Subir foto del producto</button>${d.img ? ' <button type="button" class="btn sm ghost danger" data-a="rmimg">Quitar</button>' : ''}<p class="hint">Los productos con foto generan más pedidos. Mínimo ${MIN_IMG}×${MIN_IMG} px · PNG, JPG o WEBP.</p>${imgMsg ? `<p class="hint" style="color:var(--warn)">${esc(imgMsg)}</p>` : ''}</div></div>
       <input type="file" id="pimg" accept="image/*" hidden>
       <div class="fld ${bad.pn ? 'bad' : ''}"><label for="pn">Nombre *</label><input type="text" id="pn" name="pn" value="${esc(d.name)}" maxlength="120"></div>
-      <div class="fld ${bad.pd ? 'bad' : ''}"><label for="pd">Descripción *</label><textarea id="pd" name="pd" maxlength="1000">${esc(d.desc)}</textarea>${bad.pd ? '<span class="hint" style="color:var(--err)">Tienta a los clientes con una descripción deliciosa</span>' : ''}</div>
+      <div class="fld"><label for="pd">Descripción</label><textarea id="pd" name="pd" maxlength="1000">${esc(d.desc)}</textarea></div>
       <div class="fld"><label for="ps">Categoría</label><select id="ps" name="ps">${secs.map(s => `<option value="${s.key}" ${s.key === d.sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
       <div class="sec">Precio</div><div class="fld ${bad.pp ? 'bad' : ''}"><label for="pp">Precio * (€)</label><input type="text" inputmode="decimal" id="pp" name="pp" value="${d.price === '' ? '' : esc(String(d.price).replace('.', ','))}" placeholder="0,00"></div>
       <div class="sec">Etiquetas de productos</div><div class="fld ddl"><button type="button" class="in" data-a="ddl" style="text-align:left;background:#fff">${d.labels.length ? `<span class="chips">${d.labels.map(k => `<span>${esc(labelName(k))}</span>`).join('')}</span>` : '<span class="hint">Etiquetas de productos</span>'}</button>
@@ -475,8 +470,8 @@ function productPanel(pid) {
     else if (a === 'del') { if (confirm('¿Eliminar este producto?')) { S.products = S.products.filter(p => p.id !== pid); touch(); close(); render(); } }
     else if (a === 'ok') {
       read(); bad = {}; const price = num(d.price);
-      if (!d.name.trim()) bad.pn = 1; if (!d.desc.trim()) bad.pd = 1; if (isNaN(price) || price < 0) bad.pp = 1;
-      if (Object.keys(bad).length) { draw(); o.querySelector('#perr').textContent = 'Completa los campos obligatorios (nombre, descripción y precio).'; return; }
+      if (!d.name.trim()) bad.pn = 1; if (isNaN(price) || price < 0) bad.pp = 1;
+      if (Object.keys(bad).length) { draw(); o.querySelector('#perr').textContent = 'Completa los campos obligatorios (nombre y precio).'; return; }
       const rec = { name: d.name.trim(), desc: d.desc.trim(), price: Math.round(price * 100) / 100, sec: d.sec, labels: d.labels, groups: d.groups, img: d.img };
       if (ed) Object.assign(ed, rec); else S.products.push({ id: newId(), ...rec });
       ui.sec = d.sec; ui.q = ''; touch(); close(); render(); toast('Producto guardado');
@@ -563,25 +558,24 @@ function treeFromRows(rows) { // [[SuperCollection, Collection, Section], ...] -
 }
 let TREES = null;
 let A = null;
+function treePreview(c) {
+  return '<p class="hint" style="margin:12px 0 6px"><b>' + c.length + ' colecciones · ' + c.reduce((n, x) => n + x.s.length, 0) + ' categorías para el partner</b></p><ul style="margin:0;padding-left:18px">' +
+    c.map(x => `<li><b>${esc(x.n)}</b>${x.sc && x.sc !== x.n ? ` <span class="hint">(SuperCollection: ${esc(x.sc)})</span>` : ''}: ${esc(x.s.join(', '))}</li>`).join('') + '</ul>';
+}
 function renderAdmin() {
   if (GAS && window.__GAS_KEY && TREES === null && !window.__asked) { window.__asked = true; gas('listTrees', window.__GAS_KEY).then(t => { TREES = t; renderAdmin(); }).catch(() => { TREES = []; renderAdmin(); }); }
-  if (!A) { try { A = JSON.parse(localStorage.getItem('bm-admin')); } catch (e) {} A = A || { p: '', n: 1, c: [{ n: '', s: [''] }] }; }
-  const bad = !A.p.trim() || !A.c.length || A.c.some(c => !c.n.trim() || !c.s.some(s => s.trim()));
-  $('#app').innerHTML = `<div class="wrap adm"><div class="top"><h1>Panel del gestor</h1><span class="sp"></span><button class="btn" data-ad="example">Cargar ejemplo (Baluard)</button></div>
-  <p class="hint">Aquí defines qué categorías podrá usar el partner. Él solo verá y elegirá las “Section”; no puede crear ni borrar categorías.</p>
+  if (!A) { try { A = JSON.parse(localStorage.getItem('bm-admin')); } catch (e) {} A = A || { p: '', n: 1, c: [] }; }
+  const inGas = GAS && window.__GAS_KEY;
+  $('#app').innerHTML = `<div class="wrap adm"><div class="top"><h1>Panel del gestor</h1></div>
   <div class="card"><div class="grid"><div class="fld"><label for="ap">Nombre del local</label><input type="text" id="ap" value="${esc(A.p)}"></div>
   <div class="fld"><label for="an">Número inicial de los IDs</label><input type="number" id="an" min="1" value="${esc(A.n)}"></div></div>
   <p class="hint">Los productos, grupos y opciones se numeran en orden desde ese número (1, 2, 3…). Si vas a juntar los Excel de varios partners, usa un rango distinto para cada uno (por ejemplo 1, 1001, 2001) y los números no se repetirán.</p></div>
   <h2>Árbol de categorías</h2><div class="card">
-  ${GAS && window.__GAS_KEY ? `<div class="srow"><select class="in" id="tsel" aria-label="Árbol">${TREES === null ? '<option>Cargando…</option>' : TREES.map(t => `<option>${esc(t)}</option>`).join('')}</select><button class="btn pri" data-ad="treeload">Cargar este árbol</button></div><p class="hint">Son las hojas de tu Sheet con columnas SuperCollection, Collection y Section.</p>` : ''}
-  <details ${GAS && window.__GAS_KEY ? '' : 'open'}><summary class="lnk" style="cursor:pointer">Pegar un árbol desde Sheets</summary><p class="hint">Copia las 3 columnas (SuperCollection, Collection, Section) de tu hoja y pégalas aquí. Las filas repetidas se agrupan solas.</p>
-  <textarea class="in" id="tpaste" rows="4" placeholder="SuperCollection&#9;Collection&#9;Section"></textarea><p><button class="btn sm" data-ad="treepaste">Usar este árbol</button></p></details></div>
-  <h2>Categorías</h2>${A.c.map((c, i) => `<div class="card"><div class="srow"><input class="in" data-ci="${i}" data-f="sc" value="${esc(c.sc || '')}" placeholder="SuperCollection (vacío = igual que la colección)" aria-label="SuperCollection"><input class="in" data-ci="${i}" data-f="n" value="${esc(c.n)}" placeholder="Collection, ej.: Nuestros Panes" aria-label="Colección"><button class="btn sm" data-ad="cup" data-i="${i}" ${i === 0 ? 'disabled' : ''}>▲</button><button class="btn sm" data-ad="cdn" data-i="${i}" ${i === A.c.length - 1 ? 'disabled' : ''}>▼</button><button class="btn sm danger" data-ad="cdel" data-i="${i}">Quitar</button></div>
-  <p class="hint" style="margin:8px 0 4px">Categorías (Section) que verá el partner dentro de esta colección:</p>
-  ${c.s.map((s, j) => `<div class="srow"><input class="in" data-ci="${i}" data-si="${j}" value="${esc(s)}" placeholder="Nombre de la categoría" aria-label="Categoría"><button class="btn sm ghost danger" data-ad="sdel" data-i="${i}" data-j="${j}" aria-label="Quitar">✕</button></div>`).join('')}
-  <button class="btn sm" data-ad="sadd" data-i="${i}">＋ Añadir categoría</button></div>`).join('')}
-  <button class="btn" data-ad="cadd">＋ Añadir colección</button>
-  <h2>Link para el partner</h2><div id="outs">${bad ? '<p class="hint">Completa el nombre del local y al menos una categoría por colección para generar el link.</p>' : adminOut()}</div></div>`;
+  ${inGas ? `<div class="srow"><select class="in" id="tsel" aria-label="Árbol">${TREES === null ? '<option>Cargando…</option>' : TREES.map(t => `<option>${esc(t)}</option>`).join('')}</select><button class="btn pri" data-ad="treeload">Cargar este árbol</button></div><p class="hint">Son las hojas de tu Sheet con columnas SuperCollection, Collection y Section.</p>` : `<p class="hint">Copia las 3 columnas (SuperCollection, Collection, Section) de tu hoja y pégalas aquí. Las filas repetidas se agrupan solas.</p>
+  <textarea class="in" id="tpaste" rows="5" placeholder="Pega aquí el árbol" aria-label="Árbol de categorías"></textarea>`}
+  <div id="tprev">${A.c.length ? treePreview(A.c) : ''}</div></div>
+  <h2>Link para el partner</h2><div id="outs"></div></div>`;
+  adminSave();
 }
 function adminCfg() { return { p: A.p.trim(), n: Math.max(1, parseInt(A.n) || 1), c: A.c.map(c => ({ sc: (c.sc || '').trim() || c.n.trim(), n: c.n.trim(), s: c.s.map(s => s.trim()).filter(Boolean) })) }; }
 function adminOut() {
@@ -589,25 +583,25 @@ function adminOut() {
   return `<div class="out"><button class="btn pri" data-ad="copy">Copiar link</button><button class="btn" data-ad="bake">Descargar HTML para el partner</button>${GAS ? '<button class="btn pri" data-ad="gassave">Guardar y crear link del partner</button>' : '<a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">Probar como partner</a>'}</div><p class="hint" id="gasout"></p>
   <p class="hint">Si el HTML está publicado en una web, manda el link. Si se lo envías como archivo, usa “Descargar HTML para el partner”: ya lleva las categorías dentro.</p><code id="lk">${esc(link)}</code>`;
 }
-function adminSave() { try { localStorage.setItem('bm-admin', JSON.stringify(A)); } catch (e) {} const bad = !A.p.trim() || !A.c.length || A.c.some(c => !c.n.trim() || !c.s.some(s => s.trim())); $('#outs').innerHTML = bad ? '<p class="hint">Completa el nombre del local y al menos una categoría por colección para generar el link.</p>' : adminOut(); }
+function adminSave() {
+  try { localStorage.setItem('bm-admin', JSON.stringify(A)); } catch (e) {}
+  const bad = !A.p.trim() || !A.c.length;
+  $('#outs').innerHTML = bad ? '<p class="hint">Escribe el nombre del local y carga el árbol de categorías para generar el link.</p>' : adminOut();
+}
 document.addEventListener('input', e => {
   if (!ADMIN) return; const t = e.target;
   if (t.id === 'ap') A.p = t.value; else if (t.id === 'an') A.n = t.value;
-  else if (t.dataset.ci !== undefined) { const i = +t.dataset.ci; if (t.dataset.si !== undefined) A.c[i].s[+t.dataset.si] = t.value; else A.c[i][t.dataset.f === 'sc' ? 'sc' : 'n'] = t.value; }
+  else if (t.id === 'tpaste') {
+    const c = treeFromRows(t.value.split(/\r?\n/).map(l => l.split(l.includes('\t') ? '\t' : ',')));
+    if (!c.length) { $('#tprev').innerHTML = t.value.trim() ? '<p class="hint" style="color:var(--err)">No encontré filas con Collection y Section. Revisa que copiaste las 3 columnas.</p>' : (A.c.length ? treePreview(A.c) : ''); return; }
+    A.c = c; $('#tprev').innerHTML = treePreview(c);
+  }
   else return; adminSave();
 });
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-ad]'); if (!t || !ADMIN) return; const i = +t.dataset.i, j = +t.dataset.j;
   switch (t.dataset.ad) {
-    case 'example': A = clone(EXAMPLE); break;
-    case 'treepaste': { const rows = $('#tpaste').value.split(/\r?\n/).map(l => l.split(l.includes('\t') ? '\t' : ',')); const c = treeFromRows(rows); if (!c.length) return toast('No encontré filas con Collection y Section'); A.c = c; break; }
     case 'treeload': { try { const c = JSON.parse(await gas('readTree', window.__GAS_KEY, $('#tsel').value)); if (!c.length) return toast('Ese árbol está vacío'); A.c = c; } catch (x) { return toast('No se pudo leer el árbol: ' + (x.message || x)); } break; }
-    case 'cadd': A.c.push({ n: '', s: [''] }); break;
-    case 'cdel': A.c.splice(i, 1); break;
-    case 'cup': [A.c[i - 1], A.c[i]] = [A.c[i], A.c[i - 1]]; break;
-    case 'cdn': [A.c[i + 1], A.c[i]] = [A.c[i], A.c[i + 1]]; break;
-    case 'sadd': A.c[i].s.push(''); break;
-    case 'sdel': A.c[i].s.splice(j, 1); if (!A.c[i].s.length) A.c[i].s.push(''); break;
     case 'gassave': { try { const u = await gas('saveConfig', window.__GAS_KEY, slug(A.p).toLowerCase().replace(/ /g, '-'), JSON.stringify(adminCfg())); $('#gasout').innerHTML = 'Link para el partner:<br><code>' + esc(u) + '</code>'; } catch (x) { toast('No se pudo guardar: ' + (x.message || x)); } return; }
     case 'copy': try { await navigator.clipboard.writeText($('#lk').textContent); toast('Link copiado'); } catch (x) { toast('Selecciona el link y cópialo a mano'); } return;
     case 'bake': { const c = document.documentElement.cloneNode(true); c.querySelector('#app').innerHTML = ''; c.querySelectorAll('.ov,.toast').forEach(n => n.remove()); c.querySelector('#cfg').textContent = JSON.stringify(adminCfg()).replace(/</g, '\\u003c'); download(new Blob(['<!DOCTYPE html>\n' + c.outerHTML], { type: 'text/html' }), 'Catalogo ' + slug(A.p) + '.html'); return; }
@@ -616,4 +610,5 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = [...document.querySelectorAll('.ov')].pop(); if (m) m.remove(); } });
 boot();
+</script></body></html>
 </script></body></html>
