@@ -582,7 +582,7 @@ function treePreview(c) {
 }
 function renderAdmin() {
   if (GAS && window.__GAS_KEY && TREES === null && !window.__asked) { window.__asked = true; gas('listTrees', window.__GAS_KEY).then(t => { TREES = t; renderAdmin(); }).catch(() => { TREES = []; renderAdmin(); }); }
-  if (!A) { try { A = JSON.parse(localStorage.getItem('bm-admin')); } catch (e) {} A = A || { p: '', n: 1, c: [] }; }
+  if (!A) A = { p: '', n: 1, c: [] }; // el panel siempre arranca vacío al recargar
   const inGas = GAS && window.__GAS_KEY;
   $('#app').innerHTML = `<div class="wrap adm"><div class="top"><h1>Panel del gestor</h1></div>
   <div class="card"><div class="fld" style="margin:0"><label for="ap">Nombre del local</label><input type="text" id="ap" value="${esc(A.p)}"></div></div>
@@ -600,7 +600,6 @@ function adminOut() {
   <p class="hint">Si el HTML está publicado en una web, manda el link. Si se lo envías como archivo, usa “Descargar HTML para el partner”: ya lleva las categorías dentro.</p><code id="lk">${esc(link)}</code>`;
 }
 function adminSave() {
-  try { localStorage.setItem('bm-admin', JSON.stringify(A)); } catch (e) {}
   const bad = !A.p.trim() || !A.c.length;
   $('#outs').innerHTML = bad ? '<p class="hint">Escribe el nombre del local y carga el árbol de categorías para generar el link.</p>' : adminOut();
 }
@@ -622,7 +621,7 @@ document.addEventListener('click', async e => {
     case 'copy': try { await navigator.clipboard.writeText($('#lk').textContent); toast('Link copiado'); } catch (x) { toast('Selecciona el link y cópialo a mano'); } return;
     case 'bake': { const c = document.documentElement.cloneNode(true); c.querySelector('#app').innerHTML = ''; c.querySelectorAll('.ov,.toast').forEach(n => n.remove()); c.querySelector('#cfg').textContent = JSON.stringify(adminCfg()).replace(/</g, '\\u003c'); download(new Blob(['<!DOCTYPE html>\n' + c.outerHTML], { type: 'text/html' }), 'Catalogo ' + slug(A.p) + '.html'); return; }
   }
-  try { localStorage.setItem('bm-admin', JSON.stringify(A)); } catch (x) {} renderAdmin();
+  renderAdmin();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = [...document.querySelectorAll('.ov')].pop(); if (m) m.remove(); } });
 boot();
